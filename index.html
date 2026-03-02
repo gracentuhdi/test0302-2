@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>臨床教學即時回饋表與儀表板</title>
+    <!-- 引入 Google Fonts: Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'sans-serif'],
+                    },
+                    colors: {
+                        warm: {
+                            50: '#FCFBF9',
+                            100: '#F4F0EA',
+                            200: '#E6DED3',
+                            300: '#D4C7B5',
+                            400: '#BFA88F',
+                            500: '#A68A6A', // 主色：質感米色
+                            600: '#8C7053',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 自訂卷軸與表單元素焦點樣式 */
+        body { background-color: #FCFBF9; }
+        .input-field {
+            @apply w-full rounded-xl border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 shadow-sm transition-colors focus:border-warm-500 focus:outline-none focus:ring-2 focus:ring-warm-200;
+        }
+        .label-text {
+            @apply mb-1.5 block text-sm font-medium text-gray-700;
+        }
+        .required-mark::after {
+            content: '*';
+            @apply ml-1 text-red-500;
+        }
+
+        /* 可愛漂浮動畫 */
+        @keyframes float1 {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(8deg); }
+        }
+        @keyframes float2 {
+            0%, 100% { transform: translateY(0) rotate(15deg); }
+            50% { transform: translateY(-25px) rotate(-5deg); }
+        }
+        @keyframes float3 {
+            0%, 100% { transform: translateY(0) rotate(-15deg); }
+            50% { transform: translateY(-15px) rotate(10deg); }
+        }
+        .float-1 { animation: float1 6s ease-in-out infinite; }
+        .float-2 { animation: float2 8s ease-in-out infinite; }
+        .float-3 { animation: float3 7s ease-in-out infinite; }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex items-start md:items-center justify-center font-sans text-gray-800 relative z-0">
+
+    <!-- 可愛背景圖案裝飾區 (Fixed 背景，不影響點擊) -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden z-[-1]">
+        <!-- 左上角：微笑藥罐 -->
+        <div class="absolute top-10 left-[-10px] md:left-10 opacity-[0.15] md:opacity-20 float-1 w-24 h-24 text-warm-600">
+            <svg viewBox="0 0 100 100" class="fill-current w-full h-full">
+              <rect x="35" y="15" width="30" height="15" rx="3" opacity="0.9"/>
+              <rect x="25" y="30" width="50" height="55" rx="8" opacity="0.5"/>
+              <rect x="45" y="55" width="10" height="20" rx="2" fill="white"/>
+              <rect x="40" y="60" width="20" height="10" rx="2" fill="white"/>
+              <circle cx="40" cy="45" r="3" fill="white"/>
+              <circle cx="60" cy="45" r="3" fill="white"/>
+              <path d="M 46 48 Q 50 52 54 48" stroke="white" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+            </svg>
+        </div>
+        
+        <!-- 右上角：微笑膠囊 -->
+        <div class="absolute top-24 right-[-10px] md:right-20 opacity-[0.15] md:opacity-20 float-2 w-20 h-20 text-warm-500">
+            <svg viewBox="0 0 100 100" class="fill-current w-full h-full">
+              <path d="M 30 50 L 30 30 A 20 20 0 0 1 70 30 L 70 50 Z" opacity="0.7"/>
+              <path d="M 30 50 L 30 70 A 20 20 0 0 0 70 70 L 70 50 Z" opacity="0.4"/>
+              <g transform="rotate(-15 50 50)">
+                <circle cx="42" cy="45" r="4" fill="white"/>
+                <circle cx="58" cy="45" r="4" fill="white"/>
+                <path d="M 45 55 Q 50 62 55 55" stroke="white" stroke-width="3" stroke-linecap="round" fill="none"/>
+              </g>
+            </svg>
+        </div>
+
+        <!-- 左下角：愛心微笑OK繃 -->
+        <div class="absolute bottom-20 left-4 md:left-24 opacity-[0.15] md:opacity-20 float-3 w-20 h-20 text-warm-500">
+            <svg viewBox="0 0 100 100" class="fill-current w-full h-full">
+              <g transform="rotate(45 50 50)">
+                <rect x="20" y="35" width="60" height="30" rx="15" opacity="0.5"/>
+                <rect x="40" y="35" width="20" height="30" opacity="0.8"/>
+                <circle cx="45" cy="42" r="2" fill="white"/>
+                <circle cx="55" cy="42" r="2" fill="white"/>
+                <path d="M 45 48 Q 50 55 55 48" stroke="white" stroke-width="2" stroke-linecap="round" fill="none"/>
+              </g>
+            </svg>
+        </div>
+
+        <!-- 右下角：微笑小圓藥丸 -->
+        <div class="absolute bottom-32 right-8 md:right-32 opacity-[0.15] md:opacity-20 float-1 w-16 h-16 text-warm-600">
+            <svg viewBox="0 0 100 100" class="fill-current w-full h-full">
+              <circle cx="50" cy="50" r="30" opacity="0.6"/>
+              <circle cx="40" cy="45" r="4" fill="white"/>
+              <circle cx="60" cy="45" r="4" fill="white"/>
+              <path d="M 43 54 Q 50 62 57 54" stroke="white" stroke-width="3" stroke-linecap="round" fill="none"/>
+            </svg>
+        </div>
+    </div>
+
+    <main class="w-full max-w-3xl bg-white rounded-3xl shadow-[0_8px_30px_rgb(166,138,106,0.15)] overflow-hidden border border-warm-100 relative z-10">
+        
+        <!-- 頂部標題區 -->
+        <header class="bg-gradient-to-r from-warm-400 to-warm-500 px-6 py-6 md:py-8 text-center text-white relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-full overflow-hidden opacity-20 pointer-events-none">
+                <svg class="absolute -top-10 -left-10 w-40 h-40 text-white fill-current" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><path d="M44.7,-76.4C58.8,-69.2,71.8,-59.1,81.3,-46.3C90.8,-33.5,96.8,-18,95.5,-3.1C94.2,11.8,85.6,26.1,75.2,38.4C64.8,50.7,52.6,60.9,39.2,68.8C25.8,76.7,11.3,82.3,-3.8,88C-18.9,93.7,-34.5,99.5,-47.1,93.5C-59.7,87.5,-69.3,69.7,-77.4,53.2C-85.5,36.7,-92.1,21.5,-93.2,5.9C-94.3,-9.7,-89.9,-25.7,-81.2,-39.3C-72.5,-52.9,-59.5,-64.1,-45.3,-71.3C-31.1,-78.5,-15.6,-81.7,-0.1,-81.5C15.4,-81.3,30.6,-83.6,44.7,-76.4Z" transform="translate(100 100)" /></svg>
+            </div>
+            <div class="relative z-10">
+                <h1 class="text-2xl md:text-3xl font-bold tracking-wide flex items-center justify-center gap-2">
+                    <span class="text-3xl">🩺</span> 臨床教學即時系統
+                </h1>
+                <p class="mt-2 text-warm-50 text-sm md:text-base opacity-90">Clinical Teaching System</p>
+            </div>
+        </header>
+
+        <!-- 頁籤導覽列 -->
+        <div class="flex border-b border-gray-200 bg-gray-50/50">
+            <button type="button" id="tabFormBtn" onclick="switchTab('form')" class="flex-1 py-4 text-center font-bold text-base md:text-lg border-b-4 transition-colors text-warm-600 border-warm-500 bg-white">
+                📝 填寫表單
+            </button>
+            <button type="button" id="tabDashBtn" onclick="switchTab('dashboard')" class="flex-1 py-4 text-center font-bold text-base md:text-lg border-b-4 transition-colors text-gray-400 border-transparent hover:text-blue-600 hover:bg-blue-50/50">
+                📊 統計儀表板
+            </button>
+        </div>
+
+        <!-- ==================== 區塊：填寫表單 ==================== -->
+        <div id="formSection" class="block">
+            <form id="feedbackForm" class="p-6 md:p-10 space-y-10">
+                
+                <!-- 區塊一：教師資訊與教學活動 -->
+                <section class="space-y-6">
+                    <h2 class="flex items-center gap-2 text-lg font-bold text-warm-600 border-b-2 border-warm-100 pb-2">
+                        <span>🧑‍🏫</span> 區塊一：教師資訊與教學活動
+                    </h2>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label for="feedbackDate" class="label-text required-mark">回饋日期</label>
+                            <input type="date" id="feedbackDate" name="feedbackDate" class="input-field border" required>
+                        </div>
+                        <div>
+                            <label for="teacherName" class="label-text required-mark">教師姓名</label>
+                            <input type="text" id="teacherName" name="teacherName" class="input-field border" placeholder="請輸入您的姓名" required>
+                        </div>
+                        <div>
+                            <label for="department" class="label-text required-mark">科別</label>
+                            <select id="department" name="department" class="input-field border" required>
+                                <option value="" disabled selected>請選擇科別</option>
+                                <option value="內科">內科</option>
+                                <option value="外科">外科</option>
+                                <option value="兒科">兒科</option>
+                                <option value="婦產科">婦產科</option>
+                                <option value="急診醫學科">急診醫學科</option>
+                                <option value="家庭醫學科">家庭醫學科</option>
+                                <option value="精神科">精神科</option>
+                                <option value="骨科">骨科</option>
+                                <option value="眼科">眼科</option>
+                                <option value="耳鼻喉科">耳鼻喉科</option>
+                                <option value="皮膚科">皮膚科</option>
+                                <option value="泌尿科">泌尿科</option>
+                                <option value="神經科">神經科</option>
+                                <option value="神經外科">神經外科</option>
+                                <option value="復健科">復健科</option>
+                                <option value="麻醉科">麻醉科</option>
+                                <option value="放射科">放射科</option>
+                                <option value="病理科">病理科</option>
+                                <option value="核醫科">核醫科</option>
+                                <option value="整形外科">整形外科</option>
+                                <option value="胸腔外科">胸腔外科</option>
+                                <option value="心臟外科">心臟外科</option>
+                                <option value="腫瘤醫學部">腫瘤醫學部</option>
+                                <option value="基因醫學部">基因醫學部</option>
+                                <option value="牙科">牙科</option>
+                                <option value="藥劑部">藥劑部</option>
+                                <option value="護理部">護理部</option>
+                                <option value="營養室">營養室</option>
+                                <option value="其他">其他</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="teachingType" class="label-text required-mark">教學類型</label>
+                            <select id="teachingType" name="teachingType" class="input-field border" required>
+                                <option value="" disabled selected>請選擇教學類型</option>
+                                <option value="床邊教學">床邊教學</option>
+                                <option value="門診教學">門診教學</option>
+                                <option value="手術教學">手術教學</option>
+                                <option value="晨會教學">晨會教學</option>
+                                <option value="個案討論">個案討論</option>
+                                <option value="技能操作指導">技能操作指導</option>
+                                <option value="臨床會議">臨床會議</option>
+                                <option value="其他">其他</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="teachingTopic" class="label-text">教學主題 <span class="text-gray-400 text-xs font-normal ml-1">（選填）</span></label>
+                        <input type="text" id="teachingTopic" name="teachingTopic" class="input-field border" placeholder="例如：胸痛鑑別診斷、中心靜脈導管置放">
+                    </div>
+                </section>
+
+                <!-- 區塊二：選擇學員 -->
+                <section class="space-y-6 bg-warm-50 -mx-6 md:-mx-10 px-6 md:px-10 py-6 border-y border-warm-100">
+                    <h2 class="flex items-center gap-2 text-lg font-bold text-warm-600 pb-2">
+                        <span>🎓</span> 區塊二：選擇學員
+                    </h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label for="traineeSelect" class="label-text required-mark">學員姓名</label>
+                            <select id="traineeSelect" name="traineeSelect" class="input-field border" required>
+                                <option value="" disabled selected>載入名單中...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="traineeLevel" class="label-text">學員層級</label>
+                            <input type="text" id="traineeLevel" name="traineeLevel" class="input-field bg-gray-100 text-gray-500 cursor-not-allowed border border-gray-200" placeholder="選擇學員後自動帶入" readonly>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 區塊三：回饋內容 -->
+                <section class="space-y-6">
+                    <h2 class="flex items-center gap-2 text-lg font-bold text-warm-600 border-b-2 border-warm-100 pb-2">
+                        <span>💡</span> 區塊三：回饋內容
+                    </h2>
+                    <div>
+                        <label for="strengths" class="label-text required-mark">本次教學中學員表現優良的地方</label>
+                        <textarea id="strengths" name="strengths" rows="3" class="input-field border resize-none" placeholder="請具體描述學員在本次教學活動中的優良表現..." required></textarea>
+                    </div>
+                    <div>
+                        <label for="improvements" class="label-text required-mark">本次教學中學員可以改進的地方</label>
+                        <textarea id="improvements" name="improvements" rows="3" class="input-field border resize-none" placeholder="請提供建設性的改進建議，引導學員學習方向..." required></textarea>
+                    </div>
+
+                    <!-- 整體表現評分 -->
+                    <div>
+                        <label class="label-text required-mark mb-3">整體表現評分</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+                            <!-- 評分 1~5 -->
+                            <div class="relative"><input type="radio" id="rating1" name="overallRating" value="1" class="peer sr-only" required><label for="rating1" class="flex flex-col items-center justify-center p-3 border border-gray-200 rounded-xl cursor-pointer transition-all hover:bg-red-50 peer-checked:border-red-500 peer-checked:bg-red-50 peer-checked:ring-2 peer-checked:ring-red-500 peer-checked:text-red-700 text-gray-500"><span class="text-xl font-bold mb-1">1</span><span class="text-xs text-center opacity-80">需大幅改進</span></label></div>
+                            <div class="relative"><input type="radio" id="rating2" name="overallRating" value="2" class="peer sr-only"><label for="rating2" class="flex flex-col items-center justify-center p-3 border border-gray-200 rounded-xl cursor-pointer transition-all hover:bg-orange-50 peer-checked:border-orange-500 peer-checked:bg-orange-50 peer-checked:ring-2 peer-checked:ring-orange-500 peer-checked:text-orange-700 text-gray-500"><span class="text-xl font-bold mb-1">2</span><span class="text-xs text-center opacity-80">需部分改進</span></label></div>
+                            <div class="relative"><input type="radio" id="rating3" name="overallRating" value="3" class="peer sr-only"><label for="rating3" class="flex flex-col items-center justify-center p-3 border border-gray-200 rounded-xl cursor-pointer transition-all hover:bg-amber-50 peer-checked:border-amber-500 peer-checked:bg-amber-50 peer-checked:ring-2 peer-checked:ring-amber-500 peer-checked:text-amber-700 text-gray-500"><span class="text-xl font-bold mb-1">3</span><span class="text-xs text-center opacity-80">符合預期</span></label></div>
+                            <div class="relative"><input type="radio" id="rating4" name="overallRating" value="4" class="peer sr-only"><label for="rating4" class="flex flex-col items-center justify-center p-3 border border-gray-200 rounded-xl cursor-pointer transition-all hover:bg-emerald-50 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:ring-2 peer-checked:ring-emerald-500 peer-checked:text-emerald-700 text-gray-500"><span class="text-xl font-bold mb-1">4</span><span class="text-xs text-center opacity-80">超出預期</span></label></div>
+                            <div class="relative"><input type="radio" id="rating5" name="overallRating" value="5" class="peer sr-only"><label for="rating5" class="flex flex-col items-center justify-center p-3 border border-gray-200 rounded-xl cursor-pointer transition-all hover:bg-blue-50 peer-checked:border-blue-500 peer-checked:bg-blue-50 peer-checked:ring-2 peer-checked:ring-blue-500 peer-checked:text-blue-700 text-gray-500"><span class="text-xl font-bold mb-1">5</span><span class="text-xs text-center opacity-80">表現卓越</span></label></div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="actionPlan" class="label-text">建議學習資源或後續行動 <span class="text-gray-400 text-xs font-normal ml-1">（選填）</span></label>
+                        <textarea id="actionPlan" name="actionPlan" rows="2" class="input-field border resize-none" placeholder="推薦文獻、教學影片或建議下一步練習方向..."></textarea>
+                    </div>
+                </section>
+
+                <div class="pt-4">
+                    <button type="submit" class="w-full bg-warm-500 hover:bg-warm-600 text-white font-bold py-4 px-6 rounded-xl shadow-lg transition-transform transform active:scale-[0.98] flex items-center justify-center gap-2">
+                        <span>🚀</span> 送出回饋，感謝您的教學
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- ==================== 區塊：統計儀表板 (藍白配色) ==================== -->
+        <div id="dashboardSection" class="hidden p-6 md:p-10 bg-slate-50 min-h-[500px]">
+            
+            <!-- 載入中狀態 -->
+            <div id="dashboardLoading" class="flex flex-col items-center justify-center py-20">
+                <svg class="animate-spin h-10 w-10 text-blue-500 mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <p class="text-blue-800 font-medium">儀表板資料載入中，請稍候...</p>
+            </div>
+
+            <!-- 儀表板內容 -->
+            <div id="dashboardContent" class="hidden space-y-8">
+                
+                <!-- 統計卡片 -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white p-5 rounded-2xl border border-blue-100 shadow-sm flex flex-col items-center justify-center relative overflow-hidden">
+                        <div class="absolute top-0 right-0 p-3 opacity-10 text-4xl">📊</div>
+                        <h3 class="text-slate-500 text-sm font-bold mb-1">總回饋筆數</h3>
+                        <p id="statTotal" class="text-4xl font-black text-blue-600">-</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-blue-100 shadow-sm flex flex-col items-center justify-center relative overflow-hidden">
+                        <div class="absolute top-0 right-0 p-3 opacity-10 text-4xl">📅</div>
+                        <h3 class="text-slate-500 text-sm font-bold mb-1">今日新增筆數</h3>
+                        <p id="statToday" class="text-4xl font-black text-blue-500">-</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-blue-100 shadow-sm flex flex-col items-center justify-center relative overflow-hidden">
+                        <div class="absolute top-0 right-0 p-3 opacity-10 text-4xl">🏥</div>
+                        <h3 class="text-slate-500 text-sm font-bold mb-1">最常出現科別</h3>
+                        <p id="statTopDept" class="text-2xl font-black text-blue-700 whitespace-nowrap overflow-hidden text-ellipsis">-</p>
+                    </div>
+                </div>
+
+                <!-- 圖表區塊 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- 長條圖：科別分佈 -->
+                    <div class="bg-white p-5 rounded-2xl border border-blue-100 shadow-sm">
+                        <h3 class="text-center font-bold text-slate-700 mb-4 border-b border-slate-100 pb-2">各科別回饋數量分佈</h3>
+                        <div class="relative h-64 w-full">
+                            <canvas id="deptChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <!-- 圓餅圖：學員層級比例 -->
+                    <div class="bg-white p-5 rounded-2xl border border-blue-100 shadow-sm">
+                        <h3 class="text-center font-bold text-slate-700 mb-4 border-b border-slate-100 pb-2">學員層級比例</h3>
+                        <div class="relative h-64 w-full flex justify-center">
+                            <canvas id="levelChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- 成功彈出視窗 (Modal) -->
+    <div id="successModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-gray-900 bg-opacity-50 backdrop-blur-sm p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl transform scale-95 transition-transform duration-300 relative">
+            <div class="mx-auto flex items-center justify-center h-20 w-20 rounded-full bg-green-100 mb-6"><span class="text-4xl">🎉</span></div>
+            <h3 class="text-2xl font-bold text-gray-800 mb-2">送出成功！</h3>
+            <p class="text-gray-600 mb-8">感謝您的用心指導，系統已記錄您的回饋，並將自動寄送摘要信件給學員。</p>
+            <button onclick="closeModal()" class="w-full bg-warm-500 hover:bg-warm-600 text-white font-bold py-3 px-6 rounded-xl transition-colors">完成並返回</button>
+        </div>
+    </div>
+
+    <script>
+        const scriptURL = 'https://script.google.com/macros/s/AKfycbwhJqH431jezYQxdc3-Q-s6wM1ssxEtVNmTAA8CyfTQ5D1lZrVQV6SjScf44iIjQNI/exec';
+        let isDashboardLoaded = false;
+        let deptChartInstance = null;
+        let levelChartInstance = null;
+
+        // 頁籤切換邏輯
+        function switchTab(tab) {
+            const formSection = document.getElementById('formSection');
+            const dashboardSection = document.getElementById('dashboardSection');
+            const tabFormBtn = document.getElementById('tabFormBtn');
+            const tabDashBtn = document.getElementById('tabDashBtn');
+
+            if (tab === 'form') {
+                formSection.classList.remove('hidden');
+                dashboardSection.classList.add('hidden');
+                
+                // 表單按鈕 Active (米色調)
+                tabFormBtn.className = "flex-1 py-4 text-center font-bold text-base md:text-lg border-b-4 transition-colors text-warm-600 border-warm-500 bg-white";
+                // 儀表板按鈕 Inactive
+                tabDashBtn.className = "flex-1 py-4 text-center font-bold text-base md:text-lg border-b-4 transition-colors text-gray-400 border-transparent hover:text-blue-600 hover:bg-blue-50/50";
+            } else {
+                formSection.classList.add('hidden');
+                dashboardSection.classList.remove('hidden');
+                
+                // 儀表板按鈕 Active (藍色調)
+                tabDashBtn.className = "flex-1 py-4 text-center font-bold text-base md:text-lg border-b-4 transition-colors text-blue-600 border-blue-500 bg-white";
+                // 表單按鈕 Inactive
+                tabFormBtn.className = "flex-1 py-4 text-center font-bold text-base md:text-lg border-b-4 transition-colors text-gray-400 border-transparent hover:text-warm-600 hover:bg-warm-50/50";
+
+                // 若尚未載入資料，則觸發載入
+                if (!isDashboardLoaded) {
+                    fetchDashboardData();
+                }
+            }
+        }
+
+        // 取得儀表板資料
+        async function fetchDashboardData() {
+            document.getElementById('dashboardLoading').classList.remove('hidden');
+            document.getElementById('dashboardContent').classList.add('hidden');
+
+            try {
+                const response = await fetch(scriptURL);
+                const result = await response.json();
+
+                if (result.result === 'success') {
+                    // 防呆：如果 data 沒有回傳或者是空的，轉換為空陣列
+                    const sheetData = result.data || [];
+                    processDashboardData(sheetData);
+                    isDashboardLoaded = true;
+                    
+                    document.getElementById('dashboardLoading').classList.add('hidden');
+                    document.getElementById('dashboardContent').classList.remove('hidden');
+                } else {
+                    alert('資料載入失敗：' + (result.error || '未知錯誤'));
+                }
+            } catch (error) {
+                console.error('Fetch Error:', error);
+                document.getElementById('dashboardLoading').innerHTML = `<p class="text-red-500 font-bold">⚠️ 無法取得資料，請檢查網路連線或 Apps Script 部署狀態。</p>`;
+            }
+        }
+
+        // 處理與渲染儀表板資料
+        function processDashboardData(data) {
+            const totalRecords = data.length;
+            
+            // 計算今日新增 (比對「時間戳記」或「回饋日期」字串前10碼 YYYY-MM-DD)
+            const todayStr = new Date().toLocaleDateString('en-CA');
+            const todayRecords = data.filter(row => {
+                const dateVal = row['時間戳記'] || row['回饋日期'] || '';
+                // 將字串格式化以進行比對
+                return dateVal.includes(todayStr) || dateVal.startsWith(todayStr);
+            }).length;
+
+            // 統計各科別與學員層級
+            const deptCounts = {};
+            const levelCounts = {};
+
+            data.forEach(row => {
+                const dept = row['科別'] || '未填寫';
+                const level = row['學員層級'] || '未填寫';
+                
+                deptCounts[dept] = (deptCounts[dept] || 0) + 1;
+                levelCounts[level] = (levelCounts[level] || 0) + 1;
+            });
+
+            // 找出最常出現的科別
+            let topDept = '無資料';
+            let maxDeptCount = 0;
+            for (const [dept, count] of Object.entries(deptCounts)) {
+                if (count > maxDeptCount && dept !== '未填寫') {
+                    maxDeptCount = count;
+                    topDept = dept;
+                }
+            }
+
+            // 更新數字卡片
+            document.getElementById('statTotal').innerText = totalRecords;
+            document.getElementById('statToday').innerText = todayRecords;
+            document.getElementById('statTopDept').innerText = topDept;
+
+            // 繪製圖表
+            renderCharts(deptCounts, levelCounts);
+        }
+
+        // 繪製 Chart.js 圖表 (藍白配色)
+        function renderCharts(deptCounts, levelCounts) {
+            // 銷毀舊圖表以避免重疊
+            if (deptChartInstance) deptChartInstance.destroy();
+            if (levelChartInstance) levelChartInstance.destroy();
+
+            // === 1. 科別長條圖 ===
+            // 排序：數量多的排前面
+            const sortedDepts = Object.entries(deptCounts).sort((a, b) => b[1] - a[1]);
+            const deptLabels = sortedDepts.map(item => item[0]);
+            const deptData = sortedDepts.map(item => item[1]);
+
+            const ctxDept = document.getElementById('deptChart').getContext('2d');
+            deptChartInstance = new Chart(ctxDept, {
+                type: 'bar',
+                data: {
+                    labels: deptLabels,
+                    datasets: [{
+                        label: '回饋數量',
+                        data: deptData,
+                        backgroundColor: '#3b82f6', // Tailwind blue-500
+                        hoverBackgroundColor: '#2563eb', // Tailwind blue-600
+                        borderRadius: 6,
+                        borderSkipped: false,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1 } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // === 2. 學員層級圓餅圖 ===
+            const levelLabels = Object.keys(levelCounts);
+            const levelData = Object.values(levelCounts);
+            // 漸層藍色系色票
+            const bluePalette = ['#1d4ed8', '#2563eb', '#3b82f6', '#60a5fa', '#93c5fd', '#bfdbfe'];
+
+            const ctxLevel = document.getElementById('levelChart').getContext('2d');
+            levelChartInstance = new Chart(ctxLevel, {
+                type: 'doughnut',
+                data: {
+                    labels: levelLabels,
+                    datasets: [{
+                        data: levelData,
+                        backgroundColor: bluePalette.slice(0, levelLabels.length),
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    },
+                    cutout: '60%' // 甜甜圈樣式
+                }
+            });
+        }
+
+
+        // ==================== 原本的表單邏輯 ====================
+        document.addEventListener('DOMContentLoaded', () => {
+            const dateInput = document.getElementById('feedbackDate');
+            dateInput.value = new Date().toLocaleDateString('en-CA');
+
+            const mockTrainees = [
+                { id: "1", name: "王小明", level: "PGY1" },
+                { id: "2", name: "李小華", level: "Intern（實習醫學生）" },
+                { id: "3", name: "張大方", level: "R2" },
+                { id: "4", name: "陳小春", level: "PGY2" }
+            ];
+
+            const traineeSelect = document.getElementById('traineeSelect');
+            const traineeLevelInput = document.getElementById('traineeLevel');
+
+            traineeSelect.innerHTML = '<option value="" disabled selected>請選擇學員姓名</option>';
+            mockTrainees.forEach(trainee => {
+                const option = document.createElement('option');
+                option.value = trainee.id;
+                option.textContent = trainee.name;
+                option.dataset.level = trainee.level; 
+                traineeSelect.appendChild(option);
+            });
+
+            traineeSelect.addEventListener('change', function() {
+                const selectedOption = this.options[this.selectedIndex];
+                if (selectedOption.value) {
+                    traineeLevelInput.value = selectedOption.dataset.level;
+                } else {
+                    traineeLevelInput.value = '';
+                }
+            });
+
+            const form = document.getElementById('feedbackForm');
+            const submitBtn = form.querySelector('button[type="submit"]');
+
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const originalBtnHtml = submitBtn.innerHTML;
+                submitBtn.innerHTML = '<span>⏳</span> 資料傳送中...';
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-75', 'cursor-not-allowed');
+
+                const formData = new FormData(form);
+                const traineeName = traineeSelect.options[traineeSelect.selectedIndex].text;
+                formData.append('traineeName', traineeName);
+
+                fetch(scriptURL, { method: 'POST', body: formData })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.result === 'success') {
+                        showModal();
+                        // 標記為需重新載入儀表板，以便下次切換時抓取最新資料
+                        isDashboardLoaded = false; 
+                    } else {
+                        alert('送出失敗：' + data.error);
+                    }
+                })
+                .catch(error => {
+                    alert('網路發生錯誤，請確認網路連線後再試一次。');
+                })
+                .finally(() => {
+                    submitBtn.innerHTML = originalBtnHtml;
+                    submitBtn.disabled = false;
+                    submitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+                });
+            });
+        });
+
+        function showModal() {
+            const modal = document.getElementById('successModal');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modal.firstElementChild.classList.remove('scale-95');
+                modal.firstElementChild.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('successModal');
+            modal.classList.add('opacity-0');
+            modal.firstElementChild.classList.remove('scale-100');
+            modal.firstElementChild.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                document.getElementById('feedbackForm').reset();
+                document.getElementById('feedbackDate').value = new Date().toLocaleDateString('en-CA');
+                document.getElementById('traineeLevel').value = '';
+            }, 300);
+        }
+    </script>
+</body>
+</html>
